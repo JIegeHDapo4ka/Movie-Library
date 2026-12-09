@@ -144,10 +144,50 @@ public sealed class AppForm : Form
         try { allMovies = db.GetMovies(userId); }
         catch (Exception ex) { MessageBox.Show(ex.Message); return; }
         Clear(true);
-        var main = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 1 };
+        var main = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        main.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,250));
         main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         main.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        
+        var sidebar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true, Padding = new Padding(12), BackColor = Color.White
+        };
+        sidebar.Controls.Add(Label("Жанры", 11, true));
+        genreList.Items.Clear();
+        foreach (var g in db.GetGenres()) genreList.Items.Add(g, activeFilter.Genres.Contains(g));
+        sidebar.Controls.Add(genreList);
+        sidebar.Controls.Add(Label("Год выпуска"));
+        var years = new FlowLayoutPanel { Width = 215, Height = 38, WrapContents = false };
+        years.Controls.Add(fromYear); years.Controls.Add(toYear); sidebar.Controls.Add(years);
+        sidebar.Controls.Add(Label("Длительность (мин)"));
+        var minutes = new FlowLayoutPanel { Width = 215, Height = 38, WrapContents = false };
+        minutes.Controls.Add(fromMinutes); minutes.Controls.Add(toMinutes); sidebar.Controls.Add(minutes);
+        sidebar.Controls.Add(Btn("Применить", (_, _) =>
+        {
+            try
+            {
+                int? Parse(TextBox field, string name)
+                {
+                    if (string.IsNullOrWhiteSpace(field.Text)) return null;
+                    if (!int.TryParse(field.Text, out int result)) throw new ArgumentException($"Поле «{name}» должно содержать целое число.");
+                    return result;
+                }
+                int? Year(int? y) => y.HasValue ? Rules.ClampYear(y.Value, allMovies) : null;
+                var candidate = new Filter(genreList.CheckedItems.Cast<string>().ToArray(),
+                    Year(Parse(fromYear,"От года")), Year(Parse(toYear,"До года")),
+                    Parse(fromMinutes,"От минут"), Parse(toMinutes,"До минут"));
+                Rules.ValidateFilter(candidate);
+                activeFilter = candidate;
+                fromYear.Text = candidate.FromYear?.ToString() ?? "";
+                toYear.Text = candidate.ToYear?.ToString() ?? "";
+                RefreshLibrary();
+            }
+            catch(Exception ex) { MessageBox.Show(ex.Message,"Ошибка",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
+        }, 190));
+        sidebar.Controls.Add(Btn("Сбросить", (_, _) => { activeFilter = Filter.Empty; LibraryScreen(); }, 190));
+        main.Controls.Add(sidebar,0,0);
+
         var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
         right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         right.RowStyles.Add(new RowStyle(SizeType.Absolute,50));
@@ -161,7 +201,7 @@ public sealed class AppForm : Form
         right.Controls.Add(actions, 0, 1);
         grid = NewGrid();
         right.Controls.Add(grid, 0, 2);
-        main.Controls.Add(right, 0, 0);
+        main.Controls.Add(right, 1, 0);
         content.Controls.Add(main);
         RefreshLibrary();
     }
@@ -185,6 +225,6 @@ public sealed class AppForm : Form
     private void ShowHelp()
     {
         Clear(true);
-        content.Controls.Add(Label("Войдите в систему, чтобы просматривать каталог. Фильтры, оценки и рекомендации будут добавлены на следующих этапах.", 11));
+        content.Controls.Add(Label("Выберите один или несколько жанров. Фильм должен содержать все выбранные жанры. Можно также указать год выпуска и длительность.", 11));
     }
 }
