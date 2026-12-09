@@ -157,6 +157,34 @@ public sealed class Database
         while (rd.Read()) results.Add(new(rd.GetInt64(0), rd.GetString(1), rd.GetInt32(2), rd.GetInt32(3), rd.GetString(4), rd.GetInt32(5)));
         return results;
     }
+    public void Rate(long userId, long movieId, int clicked)
+    {
+        if (clicked != 1 && clicked != -1) throw new ArgumentException("Недопустимая оценка.");
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        using var get = db.CreateCommand();
+        get.Transaction = tx;
+        get.CommandText = "SELECT value FROM ratings WHERE user_id=$u AND movie_id=$m";
+        get.Parameters.AddWithValue("$u", userId);
+        get.Parameters.AddWithValue("$m", movieId);
+        var old = get.ExecuteScalar();
+        using var save = db.CreateCommand();
+        save.Transaction = tx;
+        save.Parameters.AddWithValue("$u", userId);
+        save.Parameters.AddWithValue("$m", movieId);
+        if (old is not null && Convert.ToInt32(old) == clicked)
+        {
+            save.CommandText = "DELETE FROM ratings WHERE user_id=$u AND movie_id=$m";
+        }
+        else
+        {
+            save.CommandText = "INSERT INTO ratings(user_id,movie_id,value) VALUES($u,$m,$v) ON CONFLICT(user_id,movie_id) DO UPDATE SET value=excluded.value";
+            save.Parameters.AddWithValue("$v", clicked);
+        }
+        save.ExecuteNonQuery();
+        tx.Commit();
+    }
+
     // CSV imported in a single transaction. Supports Title,Genre,Year,Runtime (Minutes).
     public int ImportCsv(string path)
     {

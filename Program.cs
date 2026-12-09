@@ -136,7 +136,7 @@ public sealed class AppForm : Form
         d.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Жанры", DataPropertyName = "Genres", FillWeight = 155 });
         // На ранних этапах ширина колонок подстраивается автоматически.
         // Защита от изменения размера таблицы при обновлении появится в полной версии.
-        
+        d.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Оценка", DataPropertyName = "RatingText", FillWeight = 95 });
         return d;
     }
     private void LibraryScreen()
@@ -197,7 +197,9 @@ public sealed class AppForm : Form
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         countLabel = Label("");
         actions.Controls.Add(countLabel);
-        
+        actions.Controls.Add(Btn("❤️", (_, _) => RateSelected(1), 54));
+        actions.Controls.Add(Btn("💔", (_, _) => RateSelected(-1), 54));
+
         right.Controls.Add(actions, 0, 1);
         grid = NewGrid();
         right.Controls.Add(grid, 0, 2);
@@ -221,10 +223,19 @@ public sealed class AppForm : Form
         countLabel.Text = $"Найдено: {found.Count}";
         grid.DataSource = found.Select(m => new MovieRow(m)).ToList();
     }
-    
+    private void RateSelected(int rating)
+    {
+        if (grid?.CurrentRow?.DataBoundItem is not MovieRow row)
+        {
+            MessageBox.Show("Сначала выберите фильм."); return;
+        }
+        try { db.Rate(userId, row.Movie.Id, rating); LibraryScreen(); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK,MessageBoxIcon.Warning); }
+    }
+
     private void ShowHelp()
     {
         Clear(true);
-        content.Controls.Add(Label("Выберите один или несколько жанров. Фильм должен содержать все выбранные жанры. Можно также указать год выпуска и длительность.", 11));
+        content.Controls.Add(Label("Фильтруйте фильмы и ставьте оценки ❤️ и 💔. Повторное нажатие такой же оценки снимает её. Оценки сохраняются отдельно для каждого пользователя.", 11));
     }
 }
